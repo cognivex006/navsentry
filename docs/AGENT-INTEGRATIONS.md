@@ -66,9 +66,11 @@ No hosted service, no GitHub App, no telemetry. `navsentry doctor` makes no netw
 |---|---|---|
 | `navsentry_doctor` | no | Versions and usable transports |
 | `navsentry_plan` | no | The plan for a run |
-| `navsentry_scan` | **yes** | page (default), `deep` spider, or `mode: flow`; returns a JSON summary |
-| `navsentry_next` | no | Actions by level, gaps, next commands |
+| `navsentry_scan` | **yes** | page (default), `deep` spider, or `mode: flow`; `transport` (`curl-cli`, `powershell-http`) and `resume` (continue a PARTIAL run as a new run); returns a JSON summary |
+| `navsentry_next` | no | Actions by level, gaps, next commands (including `verify` and, when the CLI would accept it, `--resume`) |
+| `navsentry_verify` | no | Check a run folder against its `MANIFEST.json` before trusting, comparing, resuming or sharing it |
 | `navsentry_compare` | no | Before/after verdict |
+| `navsentry_correlate` | no | Leads between a DevSift v1 report (a file the user made) and the run's findings; never runs DevSift |
 | `navsentry_flow_analyze`, `navsentry_flow_lint` | no | Draft and check flows |
 | `navsentry_flow_from_recording` | no | Draft a flow from a DevTools Recorder export |
 | `navsentry_knowledge_lookup` | no | Offline advisory lookup |

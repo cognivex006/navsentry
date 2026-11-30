@@ -26,6 +26,19 @@ export interface NextResult {
 /** Paths inside commands are quoted only when needed, so they can be pasted into a shell. */
 const q = (p: string) => (/^[\w./:\\-]+$/.test(p) ? p : `"${p.replace(/"/g, '\\"')}"`);
 
+/** Budget stops the runner records in incompleteReasons (src/budget.ts). The authorization deadline is not one: a new run needs a renewed window. */
+const BUDGET_STOP = /^(request|duration) budget exhausted/;
+
+/** The command that repeats this run's mode, engine and transport; the agent fills in the placeholders. */
+function rerun(run: RunResult, flowRun: FlowRunResult | undefined): string {
+  const parts = [run.scanMode === "spider" && run.engine?.analyze ? "navsentry scan --deep" : run.scanMode ? `navsentry scan --mode ${run.scanMode}` : "navsentry test"];
+  if (flowRun || run.flowSet) parts.push("--flows <flows dir>");
+  if (run.engine?.used === "playwright") parts.push("--engine playwright");
+  const t = run.requests.find((r) => r.transport === "curl-cli" || r.transport === "powershell-http")?.transport;
+  if (t) parts.push(`--transport ${t}`);
+  return parts.join(" ");
+}
+
 export function nextSteps(run: RunResult, flowRun: FlowRunResult | undefined, runDir: string, securityResult: NextResult["securityResult"]): NextResult {
   const groups = groupFindings(run);
   const counts: Record<ActionLevel, number> = { IMMEDIATE: 0, CAUTION: 0, PLANNED: 0, OPTIONAL: 0, INFO: 0 };
@@ -36,8 +49,19 @@ export function nextSteps(run: RunResult, flowRun: FlowRunResult | undefined, ru
   const flowsIncomplete = (flowRun?.flows ?? []).filter((f) => f.status === "INCOMPLETE" || f.status === "NOT_TESTED").map((f) => f.id);
   const s: NextSuggestion[] = [];
   const dev = run.profile === "development";
+  s.push({ command: `navsentry verify --run ${q(runDir)}`, why: "Checks this folder against its MANIFEST.json before you trust, compare, resume or share it. FAIL means a file changed after the run. Runs written before 0.4.0 have no MANIFEST.json and cannot be verified.", network: false });
   if (groups.length) {
-    s.push({ command: `navsentry compare --before ${q(runDir)} --after <new run dir>`, why: "After the fix is deployed, run the same scan again into a new folder, then compare. Only an after-run proves a fix.", network: false });
+    s.push({ command: `navsentry compare --before ${q(runDir)} --after <new run dir>`, why: "After the fix is deployed, run the same scan again into a new folder, verify both folders, then compare. Only an after-run proves a fix.", network: false });
+  }
+  // M4 resume (SPEC-0.4.0 D4): suggested only when the earlier-run rules in src/resume.ts can hold; the CLI checks them all again.
+  const stop = run.executionStatus === "PARTIAL" ? run.incompleteReasons.find((r) => BUDGET_STOP.test(r)) : undefined;
+  if (stop) {
+    const left = run.budget.requestsMax - run.budget.requestsUsed;
+    const blocked = run.scanMode === "spider" || run.spider ? "spider runs cannot be resumed"
+      : run.resumedFrom ? `it already continues run ${run.resumedFrom.runId}, and resuming it again would not skip what that run sent`
+      : left <= 0 ? `it used its whole request budget (${run.budget.requestsUsed} of ${run.budget.requestsMax})` : undefined;
+    if (!blocked) s.push({ command: `${rerun(run, flowRun)} --resume ${q(runDir)} --out <new run dir>`, why: `The run stopped at its budget (${stop}). --resume starts a new run that sends only the seeds and flows this one never sent, within the ${left} request(s) it had left. NavSentry refuses it if this folder fails verify, if the manifest scope or flow set changed, or if the run used logins. Repeat this run's --url, --flows and --flows-only options.`, network: true });
+    else s.push({ command: `${rerun(run, flowRun)} --out <new run dir>`, why: `The run stopped at its budget (${stop}) and cannot be resumed: ${blocked}. Raising safety.max_requests or safety.max_duration_seconds in the manifest is the owner's decision; then start a new run.`, network: true, ownerOnly: true });
   }
   if (run.scanMode !== "spider" && !flowRun) s.push({ command: `navsentry scan --deep --out <new run dir>`, why: "Only the seed pages were scanned. --deep follows links, samples pages by template and builds page models.", network: true });
   if (run.spider && run.spider.groups.some((g) => g.sampledOut > 0)) s.push({ command: "navsentry scan --deep --out <new run dir>", why: "Some pages were sampled out and are NOT_TESTED. Raise safety.representatives_per_pattern in the manifest (owner decision) to cover more of each template.", network: true, ownerOnly: true });
