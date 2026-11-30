@@ -15,7 +15,7 @@
 | `test/a2.test.ts` | 0.1.3-a2 spider: path patterns and shape hash, tag scan, RFC 9309 robots.txt, per-template sampling within the request budget, redirect chains |
 | `test/chain.test.ts` | chained flows: `requires`/`imports`, dependency order, graph lint, transitive approval hashes |
 | `test/assets.test.ts` | 0.1.3-s static asset scan: chunk-boundary secrets with masked facts only, exposure probes, source maps, facts cache; vulnerable and secure fixtures |
-| `test/libvuln.test.ts` | STA-LIBVULN: jQuery banner → NSC-SUPPLY-002 against reviewed advisories; secure version, candidate-only records and non-banner mentions |
+| `test/libvuln.test.ts` | STA-LIBVULN: jQuery, Bootstrap and AngularJS banners → NSC-SUPPLY-002 SUSPECTED against reviewed advisories, with version ranges checked at their boundaries (prereleases and unfixed records included); secure versions keep the response contract; candidate-only records, component files, prose mentions and Angular 2+ never match |
 | `test/knowledge.test.ts` | 0.1.3-v knowledge base: semver applicability, offline lookup, packaged snapshot, strict proposal schema |
 | `test/inventory.test.ts` | 0.1.3-d: OpenAPI import to linted drafts, code inventory of routes, tests, OpenAPI files and lockfiles; read-only, development only |
 | `test/analyzer.test.ts` | 0.1.3-b page models: structure only, stable shape hash, strict declarative extractors, redaction |
@@ -27,6 +27,21 @@
 | `test/skill-discovery.test.ts` | Codex entrypoint resolves the canonical skill; skill front matter shape |
 | `test/transports.test.ts` | Pinned curl argv and the fixed PowerShell script; output parsers; `--transport` refusals; scrubbed env; honest optional adapters; router never substitutes; catalog integrity and anonymization |
 | `test/cli-transports.test.ts` | M3 parity: the same observe run through direct-http, curl and PowerShell gives identical findings and check statuses on the vulnerable and secure demo |
+| `test/partial-body.test.ts` | Hard rule 5: a truncated, aborted, partly retained, undecoded or longer-than-window body is INCONCLUSIVE with the reason, never PASS; a match in the inspected part is still a FAIL; email, JWT and error-signature scans stay linear on hostile 8 MiB bodies |
+| `test/init.test.ts` | 0.3.0-a: `init` target parsing (http(s) only, no credentials, metadata refused), authorization must be confirmed on a terminal, never overwrites; commands find `navsentry.json`; short `scan` and `--deep`; demo v2 secure variant |
+| `test/mcp.test.ts` | 0.3.0-b: MCP handshake lists no tool that writes manifests, approves flows or cleans workspaces; flag-like and malformed arguments refused before anything runs; `scan --json`, `next` and the tools end to end on the demo shop; one JSON-RPC response per stdout line |
+| `test/report.test.ts` | 0.3.0-c: action levels, a before/after fix example for every automated case, the twelve report sections in order (en and th), finding cards, offline CSP-hashed HTML with hostile text escaped, the verdict line, `report --out` never overwrites, `compare` by path |
+| `test/visual-d.test.ts` | 0.3.0-d: `--headed` without the full Chromium build refused before a browser starts; snapshot, click by ref, typing rules, keys and a draft flow from the session |
+| `test/visual-headed.test.ts` | Headed visual driver (D1): the probe asks for the full build; trusted clicks and main-frame navigations are logged as human, and page code cannot call the binding |
+| `test/recording.test.ts` | 0.3.0-e: DevTools Recorder JSON → draft flow; values dropped, CSS/XPath-only selectors and second origins listed, never guessed; step limit; never overwrites |
+| `test/navrec.test.ts` | 0.3.0-f: `.navrec.zip` strict reader (names, traversal, duplicates, symlinks, CRC, inflation limit, sha256 per screenshot), bundle → draft flow and RECORDING.md, and the extension's static properties (no network APIs, narrow permissions, no field values) |
+| `test/login-helper.test.ts` | `flow login-from-draft`: `{{username}}`/`{{password}}` only in the right fields, ambiguous drafts refused, the manifest never edited or overwritten |
+| `test/integrity.test.ts` | SPEC-0.4.0 §3: `MANIFEST.json` lists exactly the run's own files; `verify` reports modified, missing and added files and exits 1; entries escaping the folder refused; no manifest is never a PASS |
+| `test/asvs5.test.ts` | SPEC-0.4.0 §5: every ASVS 5.0 ID exists in the pinned 345-ID list and in a chapter the case maps; an empty mapping gives a reason; source pinned and review dated |
+| `test/resume.test.ts` | SPEC-0.4.0 D4: a resume sends only seeds the earlier run never sent, within the budget it had left; refused when the earlier folder fails `verify`, is not PARTIAL, the scope changed, or the budget is exhausted (even if `max_requests` is raised) |
+| `test/devsift.test.ts` | SPEC-0.4.0 D3: the rule table maps only to real catalog cases; leads carry no code or prompts; unsupported or malformed reports refused; `correlate` end to end on a run folder |
+| `test/dom-checks.test.ts` | M1b+ DOM checks: on `/dom/vuln` a script-readable session cookie and cross-origin framing fail; on `/dom/secure` the HttpOnly cookie, refused framing and browser-enforced CSP pass. Needs the Chromium headless shell |
+| `test/console-color.test.ts` | Console colour only on a TTY; off for `--json`, `NO_COLOR`, `--no-color` and pipes; only ANSI codes are inserted, so `--json` output is byte-identical |
 
 Fixture app: `test/fixtures/demo-server.ts` — binds 127.0.0.1, synthetic data, `vulnerable` and `secure` variants with identical response contracts for legitimate callers. Flow routes: `/api/me` (AC-002), `/api/orders` and `/api/orders/:id` (AC-003), `/api/admin/stats` (AC-007), `/app/profile` and `/login` (E2E), `/api/hostile-ids` (NavSentry extraction-safety fixture). Fixture flows: `test/fixtures/flows/`, `test/fixtures/flows-hostile/`.
 
@@ -42,7 +57,7 @@ GATE-01 no workflows · GATE-02 tests · GATE-03 generated docs · GATE-04 npm a
 ## Platform matrix
 | Platform | Node | Executed | Result |
 |---|---|---|---|
-| Windows 11 Pro 10.0.26300 x64 | 26.13.0 | ✅ 2026-11-05 | 156/156 tests, gate PASS |
+| Windows 11 Pro 10.0.26300 x64 | 26.13.0 | ✅ 2026-11-30 | 244/244 tests, 0 skipped (curl 8.22.0, PowerShell 7.6.10, Chromium headless shell), gate PASS |
 | Windows | 22.x / 24.x | ❌ not executed | — |
 | Linux, Docker `node:22-bookworm` x64 (kernel 6.12 linuxkit) | 22.23.5 | ✅ 2026-11-16 | 228/228 tests; curl 7.88.1 and PowerShell 7.6.10 parity ran, Chromium headless shell installed |
 | Linux, Docker `node:24-bookworm` x64 | 24.22.3 | ✅ 2026-11-16 | 228/228 tests (same toolset) |

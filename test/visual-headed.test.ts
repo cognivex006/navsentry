@@ -1,7 +1,7 @@
 /**
  * Headed visual driver (SPEC-0.3.0 §5; APPROVED_WITH_CONDITIONS 2026-11-13, SPEC-0.4.0 D1): human-event capture and the full-build probe.
  * The capture is the same in headless and headed Chromium, so it is tested headless with synthetic
- * responses: no socket is opened. A real headed window can only be verified once governance approves the full build.
+ * responses: no socket is opened. A real headed window is not exercised here; it was checked by hand on 2026-11-11.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

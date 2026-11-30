@@ -34,7 +34,7 @@
 |---|---|
 | Severity (default) | critical |
 | Priority | 🔴 ต้องแก้ทันที (IMMEDIATE) |
-| Automation | assisted — NavSentry เก็บหลักฐาน, คน/Agent ยืนยัน (M2) |
+| Automation | assisted — NavSentry เก็บหลักฐาน, คน/Agent ยืนยัน |
 | OWASP Top 10:2025 | A01:2025 Broken Access Control<br>A07:2025 Authentication Failures |
 | OWASP Top 10:2021 | A01:2021 Broken Access Control<br>A07:2021 Identification and Authentication Failures |
 | CWE | CWE-284, CWE-489, CWE-288 |
@@ -3082,7 +3082,7 @@ Role: independent QA agent (not the agent that wrote the fix). Read-only.
 |---|---|
 | Severity (default) | medium |
 | Priority | 🟠 แก้แล้วอาจกระทบผู้ใช้จริง ต้องระวัง (CAUTION) |
-| Automation | sast-only — ปัญหาระดับซอร์สโค้ด ใช้ SAST/DevSift ตรวจ (M2 (runtime reflection check)) |
+| Automation | sast-only — ปัญหาระดับซอร์สโค้ด ใช้ SAST/DevSift ตรวจ |
 | OWASP Top 10:2025 | A05:2025 Injection |
 | OWASP Top 10:2021 | A03:2021 Injection |
 | CWE | CWE-113, CWE-644 |

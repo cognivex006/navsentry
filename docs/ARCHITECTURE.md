@@ -12,7 +12,9 @@
 6. **Transports** — `direct-http` (usable), `tls-probe` (usable), `playwright-browser` (usable for development flows when the Chromium headless shell is installed, [ADR-0008](adr/0008-playwright-engine-s1.md)), `visual-computer-use` (the `navsentry browse` visual driver on that engine, [ADR-0009](adr/0009-visual-driver-on-owned-browser.md)), `curl-cli` / `powershell-http` (usable with `--transport`, observe only, pinned to the ScopeGate-checked address; M3), `zap-passive` (unavailable).
 7. **Checks** (`checks/`) — deterministic functions over in-memory raw responses that emit redacted, value-free observations.
 8. **Redaction** (`redact.ts`) — applied to URLs, headers and body excerpts before anything is stored; binary/undecodable bodies are withheld (`safe:false` → run lists the gap).
-9. **Model & reports** — `RunResult` (schema v1) → JSON, Markdown (en/th), SARIF 2.1.0; `compare` for before/after.
+9. **Model & reports** — `RunResult` (schema v1) → JSON, Markdown (en/th), an offline `REPORT.html` built from the same Markdown (`report/html.ts`), SARIF 2.1.0; `compare` for before/after.
+9a. **In-browser DOM checks** (`runner.ts#domChecks`, `--engine playwright` flow runs) — after the flows: session-like cookie names readable through `document.cookie` (NSC-SESS-002), cross-origin framing of up to 5 documents from a parent page served from memory on `https://navsentry-frame-probe.invalid` (NSC-CONF-003; the framed load goes through ScopeGate and the Budget), and CSP violations the browser enforced (NSC-CONF-002).
+9b. **Run integrity and resume** (`integrity.ts`, `resume.ts`) — every `scan`/`test` writes `MANIFEST.json` (size and SHA-256 per file it wrote); `navsentry verify` checks a folder against it. `--resume` starts a new run from a PARTIAL one that passes `verify`, with only the budget the earlier run had left and without resending what it sent (SPEC-0.4.0 §3–§4).
 10. **Flows** (`src/flow/`, ADR-0006) — `parse` (top-level `navsentry-*` JSON blocks in `*.flow.md`), `lint` (static ScopeGate check, redaction scan, positive controls, approval hash), `classify` (E2E/Integration), `execute` (steps through the runner's `send`; every exchange also runs the security checks; access post-pass emits NSC-AC-002/003/007 results), `analyze` (offline drafts from `run.json`). Output: `flows.json` (`FlowRunResult` schema 1), `TEST-REPORT.md`, optional JUnit. `src/flow/` has no network imports.
 
 ## Transport capability model
@@ -36,5 +38,9 @@ Selection principle: lowest risk that can verify the claim. A CLI or browserless
 - `executionStatus` (CLI) is separate from `securityResult` (FINDINGS / NO_FINDINGS_IN_TESTED_SCOPE / INCOMPLETE). Flows add a third, separate `functionalResult` (PASS / FAIL / INCOMPLETE).
 - Flow requests carry `ObservedRequest.flow` and record template URLs (`/api/orders/{{orderA}}`), so fingerprints and `compare` keys are stable across runs. Findings that rest on draft flows carry `CheckResult.basis = "draft-flow"` and stay SUSPECTED.
 
-## DevSift interoperability (planned M4)
-Separate product. A versioned adapter will read NavSentry `run.json` + SARIF and DevSift reports and correlate by CWE/case ID and route, keeping runtime evidence and source evidence provenance separate. No DevSift internals are imported.
+## Agent surface
+- `navsentry next` (`next.ts`) reads a finished run and lists actions by level, gaps and next commands, each marked as sending traffic or not; zero network.
+- `navsentry mcp` (`mcp.ts`) is a stdio MCP server with no listener. Every tool runs the CLI as a child process with an argument array, so all refusals, ScopeGate and the Budget apply. There is no tool for `init`, `flow approve`, `workspace clean`, `doctor update` or manifest edits (TM-38).
+
+## DevSift interoperability (M4, read-only)
+Separate product. `navsentry correlate --run <dir> --devsift <report.json>` (`devsift.ts`, SPEC-0.4.0 D3) reads a DevSift report file (`tool: devsift`, `schema_version` "1"; any other version is refused) and lists leads where a DevSift rule maps, through a fixed table, to a case NavSentry found. Only IDs, enums, the file path and line are read; code excerpts and prompts are ignored. It never runs DevSift, imports none of its code, and a lead changes no finding (TM-43).

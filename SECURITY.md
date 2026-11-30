@@ -1,9 +1,12 @@
 # Security Policy
 
 ## Supported versions
+Before 1.0, only the latest release line receives fixes.
+
 | Version | Supported |
 |---|---|
-| 0.1.x | ✅ |
+| 0.5.x | ✅ |
+| < 0.5 | ❌ |
 
 ## Reporting a vulnerability in NavSentry
 Please use GitHub **private vulnerability reporting** for this repository (Security → Report a vulnerability). Do not open public issues for vulnerabilities. Include affected version, impact and a minimal reproduction against the bundled fixture app — never data from a real target. We aim to acknowledge within 7 days and agree on a disclosure timeline (default 90 days).
