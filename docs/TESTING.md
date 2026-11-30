@@ -27,6 +27,7 @@
 | `test/skill-discovery.test.ts` | Codex entrypoint resolves the canonical skill; skill front matter shape |
 | `test/transports.test.ts` | Pinned curl argv and the fixed PowerShell script; output parsers; `--transport` refusals; scrubbed env; honest optional adapters; router never substitutes; catalog integrity and anonymization |
 | `test/cli-transports.test.ts` | M3 parity: the same observe run through direct-http, curl and PowerShell gives identical findings and check statuses on the vulnerable and secure demo |
+| `test/gate-hygiene.test.ts` | GATE-09: a build or edit inside a nested `.claude/worktrees/<name>/` worktree is not reported, and a worktree added or removed mid-run is not either; a leftover or change in the checkout, a stray entry under `.claude/worktrees/`, a non-worktree directory there, a linked directory and a `.git` file elsewhere are still reported; git status records are filtered the same way |
 
 Fixture app: `test/fixtures/demo-server.ts` — binds 127.0.0.1, synthetic data, `vulnerable` and `secure` variants with identical response contracts for legitimate callers. Flow routes: `/api/me` (AC-002), `/api/orders` and `/api/orders/:id` (AC-003), `/api/admin/stats` (AC-007), `/app/profile` and `/login` (E2E), `/api/hostile-ids` (NavSentry extraction-safety fixture). Fixture flows: `test/fixtures/flows/`, `test/fixtures/flows-hostile/`.
 
@@ -38,6 +39,8 @@ PLAYWRIGHT_BROWSERS_PATH=<dir outside the repo> npx playwright-core install --on
 
 ## Local gate (`npm run gate`)
 GATE-01 no workflows · GATE-02 tests · GATE-03 generated docs · GATE-04 npm audit · GATE-05 lockfile provenance · GATE-06 terms decisions · GATE-07 SBOM · GATE-08 publication safety · GATE-09 workspace hygiene · GATE-10 dependency-audit self-test. PASS / FAIL / INCOMPLETE; exit 0 only when all PASS.
+
+GATE-09 compares `git status` and a filesystem snapshot of the checkout from before and after the tests, so a test that leaves a file or changes the tree FAILs. Linked git worktrees that Claude Code keeps for parallel sessions at `.claude/worktrees/<name>/` are left out of both comparisons, because another session may build or edit there while the gate runs. A directory is left out only if it is a direct child of `.claude/worktrees/`, a plain directory (not a link or junction), its name uses only `A-Z a-z 0-9 . _ -`, and its `.git` is a regular file starting with `gitdir:`. Everything else is still compared: other files or directories under `.claude/worktrees/`, `.claude/` itself, and a `.git` file anywhere else in the tree. A worktree that another session adds or removes during the run is left out on both sides. The PASS detail says how many worktrees were left out. `scripts/gate-hygiene.ts` has the rule and `test/gate-hygiene.test.ts` tests it. Set `TMP`/`TEMP` to a drive with free space if the system drive is nearly full, because the tests write only under the OS temp directory.
 
 ## Platform matrix
 | Platform | Node | Executed | Result |
