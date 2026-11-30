@@ -88,13 +88,56 @@ test("skill update refuses foreign skills and the package itself", () => {
 test("launch check finds navsentry on PATH or gives an absolute MCP command", () => {
   const dir = mkdtempSync(join(tmpdir(), "navsentry-launch-"));
   try {
-    const none = launchCheck(dir, "win32", "/pkg", "/node");
+    const none = launchCheck(dir, process.platform, dir, process.execPath);
+    assert.equal(none.status, "NOT_FOUND");
     assert.equal(none.onPath, null);
-    assert.deepEqual(none.mcpCommand, { command: "/node", args: [join("/pkg", "dist", "src", "cli.js"), "mcp"] });
-    writeFileSync(join(dir, "navsentry.cmd"), "");
-    const win = launchCheck(`C:\nothing;${dir}`, "win32", "/pkg", "/node");
-    assert.equal(win.onPath, join(dir, "navsentry.cmd"));
-    assert.deepEqual(win.mcpCommand, { command: "navsentry", args: ["mcp"] });
-    assert.equal(launchCheck(dir, "linux", "/pkg", "/node").onPath, null, "linux needs a file named navsentry");
+    assert.deepEqual(none.mcpCommand, { command: process.execPath, args: [join(dir, "dist", "src", "cli.js"), "mcp"] });
+    assert.deepEqual(none.fallback, none.mcpCommand);
+    writeFileSync(join(dir, process.platform === "win32" ? "navsentry.cmd" : "navsentry"), "");
+    const found = launchCheck(dir, process.platform, dir, process.execPath);
+    assert.equal(found.status, "OK", "a real file on PATH, outside node's folder, is found with the default file check");
+    assert.deepEqual(found.mcpCommand, { command: "navsentry", args: ["mcp"] });
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Made-up paths only. `exists` stands in for the file system, so nothing is read or run.
+const files = (...f: string[]) => (p: string) => f.includes(p);
+
+test("launch check: a normal Windows install is OK, and the absolute fallback is still given", () => {
+  const r = launchCheck("X:\\nodejs;X:\\roaming\\npm", "win32", "X:\\pkg", "X:\\nodejs\\node.exe", files("X:\\roaming\\npm\\navsentry.cmd"));
+  assert.equal(r.status, "OK");
+  assert.equal(r.onPath, "X:\\roaming\\npm\\navsentry.cmd");
+  assert.equal(r.reason, null);
+  assert.deepEqual(r.mcpCommand, { command: "navsentry", args: ["mcp"] });
+  assert.deepEqual(r.fallback, { command: "X:\\nodejs\\node.exe", args: ["X:\\pkg\\dist\\src\\cli.js", "mcp"] });
+});
+
+test("launch check: a hit only in the running node's folder (version-manager launcher) is UNCONFIRMED, never OK", () => {
+  // The launcher starts X:\vm\v22.0.0\node.exe and prepends that folder to PATH for the node process only.
+  const node = "X:\\vm\\v22.0.0\\node.exe";
+  const shim = "X:\\vm\\v22.0.0\\navsentry.cmd";
+  const r = launchCheck("X:\\vm\\v22.0.0;X:\\vm\\launcher;X:\\system", "win32", "X:\\pkg", node, files(shim));
+  assert.equal(r.status, "UNCONFIRMED");
+  assert.equal(r.onPath, shim);
+  assert.match(r.reason ?? "", /folder of the running node.*Cannot confirm/s);
+  assert.deepEqual(r.mcpCommand, { command: node, args: ["X:\\pkg\\dist\\src\\cli.js", "mcp"] }, "recommends the absolute command");
+  assert.deepEqual(r.fallback, r.mcpCommand);
+  // Windows paths compare without case and trailing separators.
+  assert.equal(launchCheck("x:\\VM\\V22.0.0\\", "win32", "X:\\pkg", node, files("x:\\VM\\V22.0.0\\navsentry.cmd")).status, "UNCONFIRMED");
+  // The same shim also on a folder of the real PATH confirms it.
+  const both = launchCheck("X:\\vm\\v22.0.0;X:\\roaming\\npm", "win32", "X:\\pkg", node, files(shim, "X:\\roaming\\npm\\navsentry.ps1"));
+  assert.equal(both.status, "OK");
+  assert.equal(both.onPath, "X:\\roaming\\npm\\navsentry.ps1");
+});
+
+test("launch check: POSIX paths, npm's node_modules/.bin and file names", () => {
+  const r = launchCheck("/opt/node/bin:/usr/local/bin", "linux", "/srv/pkg", "/opt/node/bin/node", files("/usr/local/bin/navsentry"));
+  assert.equal(r.status, "OK");
+  assert.deepEqual(r.fallback, { command: "/opt/node/bin/node", args: ["/srv/pkg/dist/src/cli.js", "mcp"] });
+  assert.equal(launchCheck("/opt/node/bin", "linux", "/srv/pkg", "/opt/node/bin/node", files("/opt/node/bin/navsentry")).status, "UNCONFIRMED");
+  const npx = launchCheck("/srv/app/node_modules/.bin:/usr/bin", "linux", "/srv/pkg", "/usr/bin/node", files("/srv/app/node_modules/.bin/navsentry"));
+  assert.equal(npx.status, "UNCONFIRMED");
+  assert.match(npx.reason ?? "", /node_modules\/\.bin.*Cannot confirm/s);
+  assert.equal(launchCheck("X:\\app\\node_modules\\.bin", "win32", "X:\\pkg", "X:\\nodejs\\node.exe", files("X:\\app\\node_modules\\.bin\\navsentry.cmd")).status, "UNCONFIRMED");
+  assert.equal(launchCheck("/usr/local/bin", "linux", "/srv/pkg", "/opt/node/bin/node", files("/usr/local/bin/navsentry.cmd")).status, "NOT_FOUND", "linux needs a file named navsentry");
 });

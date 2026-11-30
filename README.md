@@ -41,7 +41,7 @@ From a source checkout, build and link it instead, so `navsentry` works in every
 npm install && npm run build && npm link
 ```
 
-`navsentry doctor` shows whether `navsentry` is on PATH (section "Agent launch (MCP)"). If it is not, an MCP host fails with `CONNECTION_CLOSED`; doctor prints a `claude mcp add` line with absolute paths that works without PATH.
+`navsentry doctor` shows whether `navsentry` is on PATH (section "Agent launch (MCP)"): `OK`, `UNCONFIRMED` or `NOT_FOUND`. If it is not, an MCP host fails with `CONNECTION_CLOSED`. `UNCONFIRMED` means doctor found `navsentry` only in a folder that may be on PATH for the node process alone, such as the install folder a node version manager adds when it starts node. Whatever the status, doctor prints the fallback: `<absolute node> <package root>/dist/src/cli.js mcp`, as a `claude mcp add` line and as `{"command": …, "args": […]}` for other hosts. It works without PATH.
 
 ### Agent plugins
 
@@ -242,7 +242,7 @@ For the smoothest loop, register the local MCP server once. It gives the agent N
 claude mcp add navsentry -- navsentry mcp
 ```
 
-For Codex, see [docs/AGENT-INTEGRATIONS.md](docs/AGENT-INTEGRATIONS.md#mcp-server-claude-code-codex-and-other-mcp-hosts). Without MCP, `navsentry scan --json` and `navsentry next --run <dir>` give agents the same information.
+If the host then reports `CONNECTION_CLOSED`, it cannot find `navsentry` on its PATH. Register the absolute command that `navsentry doctor` prints instead, `<absolute node> <package root>/dist/src/cli.js mcp`. For Codex, see [docs/AGENT-INTEGRATIONS.md](docs/AGENT-INTEGRATIONS.md#mcp-server-claude-code-codex-and-other-mcp-hosts). Without MCP, `navsentry scan --json` and `navsentry next --run <dir>` give agents the same information.
 
 ## Version doctor
 
