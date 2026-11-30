@@ -8,7 +8,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { diffSnapshots, snapshot } from "../src/workspace.js";
+import { diffSnapshots } from "../src/workspace.js";
+import { WORKTREE_PARENT, hygieneSnapshot, withoutWorktrees } from "./gate-hygiene.js";
 
 type G = "PASS" | "FAIL" | "INCOMPLETE";
 interface Gate { id: string; title: string; status: G; detail: string; fixHint?: string }
@@ -28,10 +29,12 @@ add("GATE-01", "No GitHub Actions workflows (owner policy)", existsSync(wf) && r
 
 // G9 (recorded here, reported after G8) — workspace hygiene: snapshot before and after the tests.
 // Git status alone misses changes to an already-dirty path, so a filesystem snapshot is compared too.
+// Nested Claude Code worktrees (.claude/worktrees/<name>/ with a .git file) belong to other sessions and are
+// left out of both comparisons; scripts/gate-hygiene.ts defines exactly what counts as one.
 const HYGIENE_IGNORE = ["dist/**"];
 const gitState = () => run("git", ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching"]);
 const gitBefore = gitState();
-const fsBefore = snapshot(ROOT, HYGIENE_IGNORE);
+const hygBefore = hygieneSnapshot(ROOT, HYGIENE_IGNORE);
 
 // G2 — tests.
 const t = run(process.execPath, ["--test", "--test-concurrency=1", "dist/test/*.test.js"], TEST_TIMEOUT_MS);
@@ -114,7 +117,8 @@ add("GATE-08", "Publication safety (secrets, customer identifiers)", hits.length
 // G9 — workspace hygiene (SPEC-0.1.3 §7.3).
 {
   const gitAfter = gitState();
-  const fsAfter = snapshot(ROOT, HYGIENE_IGNORE);
+  const hygAfter = hygieneSnapshot(ROOT, HYGIENE_IGNORE, hygBefore.worktrees);
+  const fsBefore = hygBefore.fs, fsAfter = hygAfter.fs, worktrees = hygAfter.worktrees;
   const problems: string[] = [];
   let incomplete = "";
   if (gitBefore.status !== 0 || gitAfter.status !== 0) incomplete = "git status failed";
@@ -122,7 +126,7 @@ add("GATE-08", "Publication safety (secrets, customer identifiers)", hits.length
   else {
     const d = diffSnapshots(fsBefore, fsAfter);
     for (const [k, v] of [["created", d.created], ["modified", d.modified], ["deleted", d.deleted]] as const) if (v.length) problems.push(`${k} during tests: ${v.slice(0, 10).join(", ")}${v.length > 10 ? ` (+${v.length - 10})` : ""}`);
-    if (gitBefore.stdout !== gitAfter.stdout) problems.push("git status changed during tests");
+    if (withoutWorktrees(gitBefore.stdout, worktrees) !== withoutWorktrees(gitAfter.stdout, worktrees)) problems.push("git status changed during tests");
   }
   // Untracked helper scripts outside the excluded trees fail independently; tracked scripts are not affected.
   const untracked = run("git", ["ls-files", "-o", "--exclude-standard", "-z"]).stdout.split("\0").filter(Boolean);
@@ -130,7 +134,7 @@ add("GATE-08", "Publication safety (secrets, customer identifiers)", hits.length
   const helpers = untracked.filter((f) => !/^(node_modules|dist|\.navsentry)\//.test(f) && helper.test(f));
   if (helpers.length) problems.push(`untracked helper scripts: ${helpers.join(", ")}`);
   add("GATE-09", "Workspace hygiene (no leftovers, no changes during tests)", problems.length ? "FAIL" : incomplete ? "INCOMPLETE" : "PASS",
-    problems.length ? problems.join("; ") : incomplete || `${fsAfter.entries.size} entries unchanged; no untracked helper scripts`,
+    problems.length ? problems.join("; ") : incomplete || `${fsAfter.entries.size} entries unchanged; ${worktrees.length ? `${worktrees.length} nested worktree(s) under ${WORKTREE_PARENT}/ not compared; ` : ""}no untracked helper scripts`,
     "Move helper scripts to the OS temp directory or the agent scratchpad; make tests write only under os.tmpdir().");
 }
 
