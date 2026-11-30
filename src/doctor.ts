@@ -5,7 +5,7 @@
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, posix, relative, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOL_VERSION } from "./types.js";
 
@@ -197,21 +197,58 @@ export function applySkillUpdate(plan: UpdatePlan, backupRoot = join(tmpdir(), "
   return used ? backup : null;
 }
 
+/**
+ * OK: `navsentry` is in a PATH folder that this node process did not add itself.
+ * UNCONFIRMED: it is only in folders that may be on PATH for this process alone, so an MCP host
+ * started from elsewhere may not find it. NOT_FOUND: not on this process's PATH at all.
+ */
+export type LaunchStatus = "OK" | "UNCONFIRMED" | "NOT_FOUND";
+export interface McpCommand { command: string; args: string[] }
 /** Where `navsentry` resolves on PATH, and an MCP command that works without it (agent launch check). */
-export interface LaunchCheck { onPath: string | null; cli: string; mcpCommand: { command: string; args: string[] } }
+export interface LaunchCheck {
+  status: LaunchStatus;
+  /** The `navsentry` file behind `status` (the confirmed hit when OK, the first hit when UNCONFIRMED); null when NOT_FOUND. */
+  onPath: string | null;
+  /** Why an UNCONFIRMED hit may not be on the PATH an MCP host uses; null otherwise. */
+  reason: string | null;
+  cli: string;
+  /** Recommended registration: by name only when OK, otherwise `fallback`. */
+  mcpCommand: McpCommand;
+  /** `<node> <cli> mcp` with absolute paths. Needs no PATH; shown whatever the status. */
+  fallback: McpCommand;
+}
 
 /**
- * MCP hosts spawn the server by name. When `navsentry` is not on PATH (no `npm install -g` or
- * `npm link`), the spawn fails and the host only reports CONNECTION_CLOSED. Read-only: looks for
- * the file in each PATH directory, runs nothing.
+ * MCP hosts spawn the server by name, with their own PATH. When that PATH has no `navsentry`, the
+ * spawn fails and the host only reports CONNECTION_CLOSED. This check only sees the PATH of the
+ * running node process, which can differ: node version managers start the real node with its
+ * install folder prepended to PATH, and npm/npx prepend `node_modules/.bin`. A hit that exists only
+ * in such a folder is UNCONFIRMED, never OK. Read-only: looks for files in each PATH directory and
+ * runs nothing. `exists` is injectable so tests can use made-up paths.
  */
-export function launchCheck(pathVar = process.env.PATH ?? process.env.Path ?? "", platform = process.platform, root = packageRoot(), node = process.execPath): LaunchCheck {
+export function launchCheck(pathVar = process.env.PATH ?? process.env.Path ?? "", platform: NodeJS.Platform = process.platform, root = packageRoot(), node = process.execPath, exists: (file: string) => boolean = existsSync): LaunchCheck {
+  const p = platform === "win32" ? win32 : posix;
   const names = platform === "win32" ? ["navsentry.cmd", "navsentry.exe", "navsentry.ps1", "navsentry"] : ["navsentry"];
-  let onPath: string | null = null;
+  const key = (dir: string) => { const n = p.normalize(dir).replace(platform === "win32" ? /[\\/]+$/ : /\/+$/, ""); return platform === "win32" ? n.toLowerCase() : n; };
+  const nodeDir = key(p.dirname(node));
+  /** Why a folder may be on PATH only for this process, or null when nothing suggests that. */
+  const processOnly = (dir: string): string | null => {
+    const k = key(dir);
+    if (k === nodeDir) return "Found only in the folder of the running node. A node version manager can add that folder to PATH for the node process alone, so an MCP host that starts `navsentry` by name may not find it. Cannot confirm.";
+    const parts = k.split(platform === "win32" ? /[\\/]/ : /\//);
+    if (parts.at(-1) === ".bin" && parts.at(-2) === "node_modules") return "Found only in a node_modules/.bin folder, which npm and npx add to PATH for the command they run. Cannot confirm.";
+    return null;
+  };
+  const hits: string[] = [];
   for (const dir of pathVar.split(platform === "win32" ? ";" : ":").filter(Boolean)) {
-    const hit = names.map((n) => join(dir, n)).find((p) => existsSync(p));
-    if (hit) { onPath = hit; break; }
+    const hit = names.map((n) => p.join(dir, n)).find((f) => exists(f));
+    if (hit) hits.push(hit);
   }
-  const cli = join(root, "dist", "src", "cli.js");
-  return { onPath, cli, mcpCommand: onPath ? { command: "navsentry", args: ["mcp"] } : { command: node, args: [cli, "mcp"] } };
+  const cli = p.join(root, "dist", "src", "cli.js");
+  const fallback: McpCommand = { command: node, args: [cli, "mcp"] };
+  const confirmed = hits.find((h) => processOnly(p.dirname(h)) === null);
+  if (confirmed) return { status: "OK", onPath: confirmed, reason: null, cli, mcpCommand: { command: "navsentry", args: ["mcp"] }, fallback };
+  const first = hits[0];
+  if (first) return { status: "UNCONFIRMED", onPath: first, reason: processOnly(p.dirname(first)), cli, mcpCommand: fallback, fallback };
+  return { status: "NOT_FOUND", onPath: null, reason: null, cli, mcpCommand: fallback, fallback };
 }

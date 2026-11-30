@@ -1037,12 +1037,28 @@ async function doctor(argv: string[]): Promise<number> {
     if (mine.some((i) => i.kind === "skill" && i.status !== "CURRENT")) print(`\n${h}: skill copy not current. Update: navsentry doctor update --host ${h} --scope <user|project>`);
   }
   print("\nAgent launch (MCP)");
-  if (launch.onPath) print(`  OK        navsentry on PATH: ${launch.onPath}`);
-  else {
-    print("  NOT_FOUND navsentry is not on PATH. An MCP host that runs `navsentry mcp` then fails with CONNECTION_CLOSED.");
-    print("            Fix: npm install -g <release tarball>, or `npm link` in a NavSentry checkout, or register the server by absolute path:");
+  const shellLine = (c: { command: string; args: string[] }) => [c.command, ...c.args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ");
+  const absolute = [
+    `            other hosts: ${JSON.stringify({ command: launch.fallback.command, args: launch.fallback.args })}`,
+    "            It names this Node binary; run doctor again after you change or remove this Node version.",
+  ];
+  if (launch.status === "OK") {
+    print(`  OK          navsentry on PATH: ${launch.onPath}`);
+    print("  register: claude mcp add navsentry -- navsentry mcp");
+    print("  fallback: if the host still cannot start `navsentry` (CONNECTION_CLOSED), its PATH differs from this one. Register by absolute path:");
+    print(`            claude mcp add navsentry -- ${shellLine(launch.fallback)}`);
+  } else {
+    if (launch.status === "UNCONFIRMED") {
+      print(`  UNCONFIRMED navsentry found at ${launch.onPath}`);
+      print(`              ${launch.reason}`);
+      print("              If the host reports CONNECTION_CLOSED, register the server by absolute path:");
+    } else {
+      print("  NOT_FOUND   navsentry is not on PATH. An MCP host that runs `navsentry mcp` then fails with CONNECTION_CLOSED.");
+      print("              Fix: npm install -g <release tarball>, or `npm link` in a NavSentry checkout, or register the server by absolute path:");
+    }
+    print(`  register: claude mcp add navsentry -- ${shellLine(launch.fallback)}`);
   }
-  print(`  register: claude mcp add navsentry -- ${[launch.mcpCommand.command, ...launch.mcpCommand.args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" ")}`);
+  for (const l of absolute) print(l);
   print("\nNothing was installed or changed. Doctor makes no network requests.");
   return r.manifests.some((m) => m.status !== "CURRENT") ? 2 : 0;
 }

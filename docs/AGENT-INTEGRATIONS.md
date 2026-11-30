@@ -95,7 +95,25 @@ command = "navsentry"
 args = ["mcp"]
 ```
 
-If the host reports `CONNECTION_CLOSED`, `navsentry` is usually not on PATH (the CLI was never installed with `npm install -g` or `npm link`). Run `navsentry doctor` (or `node <checkout>/dist/src/cli.js doctor`): its "Agent launch (MCP)" section says whether `navsentry` was found and prints a register command with the absolute path of Node and of `dist/src/cli.js`, which works without PATH.
+If the host reports `CONNECTION_CLOSED`, it could not find `navsentry` on its PATH. Either the CLI was never installed with `npm install -g` or `npm link`, or it is installed in a folder that is on PATH only inside node. Some node version managers do this: their `node` launcher starts the real node with its install folder at the front of PATH, but that folder is not on your PATH. Run `navsentry doctor` (or `node <checkout>/dist/src/cli.js doctor`). Its "Agent launch (MCP)" section reports:
+
+- `OK`: `navsentry` is in a PATH folder that node did not add.
+- `UNCONFIRMED`: `navsentry` is only in the running node's own folder or in a `node_modules/.bin` folder. A host started elsewhere may not see it. Doctor cannot confirm, so it does not say OK.
+- `NOT_FOUND`: `navsentry` is not on PATH.
+
+Whatever the status, doctor prints the fallback command, `<absolute node> <package root>/dist/src/cli.js mcp`. It needs no PATH. Use it in the host configuration when the host cannot start `navsentry`:
+
+```bash
+claude mcp add navsentry -- "<absolute node>" "<package root>/dist/src/cli.js" mcp
+```
+
+```toml
+[mcp_servers.navsentry]
+command = "<absolute node>"
+args = ["<package root>/dist/src/cli.js", "mcp"]
+```
+
+The fallback names one Node binary. Run `navsentry doctor` again after you change or remove that Node version.
 
 Codex starts the server in the folder where you start Codex. To scan another project, pass `cwd` in the tool call.
 
