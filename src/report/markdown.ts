@@ -23,7 +23,7 @@ const L = {
     level: "Action", severity: "Severity", targets: "Affected targets", why: "Why it matters", observed: "Observed (redacted)", expected: "Expected",
     reproduce: "How to reproduce", fix: "How to fix", examples: "Fix examples (reviewed examples; NavSentry does not execute them)",
     before: "Before", after: "After", recheck: "How to recheck", rerun: "Run the same NavSentry scan again and compare it with this run.",
-    accepted: "Fixed when", guard: "Must not break", limitations: "Limitations", refs: "References", leftovers: "test object(s) were left behind. See Run details for the exact manual action.",
+    accepted: "Fixed when", guard: "Must not break", limitations: "Limitations", refs: "References", asvsReq: "ASVS 5.0 requirements", asvsNone: "none", leftovers: "test object(s) were left behind. See Run details for the exact manual action.",
     notTested: "NOT_TESTED cases",
     verdictQ: "Do I need to fix something now?",
     verdict: {
@@ -47,7 +47,7 @@ const L = {
     level: "ระดับ", severity: "ความรุนแรง", targets: "จุดที่พบ", why: "ทำไมจึงสำคัญ", observed: "สิ่งที่พบ (ปิดข้อมูลลับแล้ว)", expected: "สิ่งที่ควรเป็น",
     reproduce: "วิธีทำซ้ำ", fix: "วิธีแก้", examples: "ตัวอย่างการแก้ (ตัวอย่างที่ตรวจทานแล้ว NavSentry ไม่ได้รันโค้ดเหล่านี้)",
     before: "ก่อนแก้", after: "หลังแก้", recheck: "วิธีตรวจซ้ำ", rerun: "รัน NavSentry แบบเดิมซ้ำ แล้วเทียบกับการรันนี้",
-    accepted: "ถือว่าแก้แล้วเมื่อ", guard: "สิ่งที่ต้องไม่พัง", limitations: "ข้อจำกัด", refs: "อ้างอิง", leftovers: "รายการทดสอบค้างอยู่ ดูวิธีลบเองในหัวข้อรายละเอียดการรัน",
+    accepted: "ถือว่าแก้แล้วเมื่อ", guard: "สิ่งที่ต้องไม่พัง", limitations: "ข้อจำกัด", refs: "อ้างอิง", asvsReq: "ข้อกำหนด ASVS 5.0", asvsNone: "ไม่มี", leftovers: "รายการทดสอบค้างอยู่ ดูวิธีลบเองในหัวข้อรายละเอียดการรัน",
     notTested: "เคสที่ยังไม่ได้ทดสอบ (NOT_TESTED)",
     verdictQ: "ต้องแก้อะไรตอนนี้ไหม?",
     verdict: {
@@ -104,6 +104,17 @@ export function groupFindings(r: RunResult): FindingGroup[] {
     .sort((a, b) => ACTION_ORDER.indexOf(a.level) - ACTION_ORDER.indexOf(b.level) || (SEV_RANK[a.items[0]!.severity] ?? 9) - (SEV_RANK[b.items[0]!.severity] ?? 9) || a.id.localeCompare(b.id));
 }
 
+/**
+ * Requirement-level ASVS 5.0 references (SPEC-0.4.0 §5). An empty list always shows its reason. Runs written
+ * before the field existed show nothing here rather than a guess from the current catalog.
+ */
+function asvsRequirements(f: Finding, t: { asvsReq: string; asvsNone: string }): string {
+  const reqs = f.mappings.asvs5Requirements;
+  if (reqs === undefined) return "";
+  // An imported run.json is untrusted: the reason must not add lines or table cells to REPORT.md.
+  return ` · ${t.asvsReq} ${reqs.length ? esc(reqs.join(", ")) : `${t.asvsNone} (${esc(f.mappings.asvs5NoRequirementReason ?? "—")})`}`;
+}
+
 export function renderMarkdown(r: RunResult, lang: "en" | "th" = "en", functional?: string): string {
   const t = L[lang];
   const counts = (s: CheckStatus) => r.coverage.filter((c) => c.status === s).length;
@@ -154,7 +165,7 @@ export function renderMarkdown(r: RunResult, lang: "en" | "th" = "en", functiona
       out.push(`**${t.guard}:** ${f.regressionGuard}`, "");
       const lim = [...new Set(g.items.flatMap((x) => x.limitations))];
       if (lim.length) out.push(`**${t.limitations}:**`, "", ...lim.map((a) => `- ${a}`), "");
-      out.push(`${t.refs}: OWASP ${[...f.mappings.owasp2025, ...f.mappings.owasp2021].join("; ") || "—"} · CWE ${f.mappings.cwe.join(", ") || "—"} · WSTG ${f.mappings.wstg.join(", ") || "—"} · ASVS 5.0 ${f.mappings.asvs5Chapter.join(", ") || "—"}`, "", `Fingerprints: ${g.items.map((x) => `\`${x.fingerprint}\``).join(" ")}`, "");
+      out.push(`${t.refs}: OWASP ${[...f.mappings.owasp2025, ...f.mappings.owasp2021].join("; ") || "—"} · CWE ${f.mappings.cwe.join(", ") || "—"} · WSTG ${f.mappings.wstg.join(", ") || "—"} · ASVS 5.0 ${f.mappings.asvs5Chapter.join(", ") || "—"}${asvsRequirements(f, t)}`, "", `Fingerprints: ${g.items.map((x) => `\`${x.fingerprint}\``).join(" ")}`, "");
     }
   }
 

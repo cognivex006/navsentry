@@ -3,10 +3,10 @@
 ## Artifacts per run (`navsentry test` or `navsentry scan`, `--out <dir>`)
 | File | Content |
 |---|---|
-| `run.json` | Full `RunResult` (schema v1): scope, transports, redacted requests with response contracts, checks, findings, coverage, budget, denials, incomplete reasons |
+| `run.json` | Full `RunResult` (schema v1): scope, transports, redacted requests with response contracts, checks, findings (with OWASP, CWE, WSTG and ASVS mappings), coverage, budget, denials, incomplete reasons |
 | `REPORT.md` | Human report (language from manifest `report.language`, en/th) — always give users this direct link |
 | `REPORT.html` | The same report as one offline HTML file: colours by status and action level, a level filter, Export Markdown and Print / PDF. No external resources; a CSP allows only the file's own hashed style and script |
-| `report.sarif` | SARIF 2.1.0 for code-scanning viewers (findings only) |
+| `report.sarif` | SARIF 2.1.0 for code-scanning viewers (findings only). Each rule's `properties` has its category, priority and `asvs5Requirements`; `tags` has CWE, OWASP 2025 and one `ASVS v5.0.0-…` tag per requirement |
 | `flows.json` | With `--flows`: `FlowRunResult` (schema 1) — per flow: level and reasons, executability, review state, status, value-free step assertions, linked finding fingerprints, manual replay checklist |
 | `TEST-REPORT.md` | With `--flows`: functional report (en/th). Security result first, then functional results by level. See [FLOWS.md](FLOWS.md). |
 | `client-findings.json` | `scan --mode page\|spider`: client-asset findings with masked previews only |
@@ -42,13 +42,25 @@
   - expected vs observed, and how to reproduce;
   - how to fix, with **before/after examples** for common stacks (nginx, Express, ASP.NET Core, Spring, front-end builds). The examples are reviewed, but NavSentry does not execute them;
   - how to recheck, when it counts as fixed, and what must not break;
-  - OWASP 2025/2021, CWE, WSTG and ASVS references.
+  - OWASP 2025/2021, CWE, WSTG and ASVS references: the ASVS 5.0 chapter, then the requirement IDs in OWASP's form (`v5.0.0-3.4.1`). A case with no fitting requirement shows "none" and the reason. A report re-rendered from a run written before requirement IDs existed shows only the chapter.
 - Action levels come from the case's severity and priority:
   - 🔴 IMMEDIATE and 🟠 CAUTION keep the case's priority;
   - 🟡 PLANNED is scheduled work;
   - 🔵 OPTIONAL is low-severity planned hardening; it may be skipped with a recorded reason;
   - ⚪ INFO is an observation with info severity.
 - Known vulnerabilities show the advisory's CVSS score and vector, with the source of the score.
+
+## ASVS 5.0 requirement IDs in `run.json`
+Each finding's `mappings` has `asvs5Chapter` and, since requirement IDs were reviewed (SPEC-0.4.0 §5), `asvs5Requirements`:
+
+```json
+"mappings": { "asvs5Chapter": ["V3 Web Frontend Security"], "asvs5Requirements": ["v5.0.0-3.4.3"] }
+"mappings": { "asvs5Chapter": ["V13 Configuration"], "asvs5Requirements": [], "asvs5NoRequirementReason": "ASVS 5.0 has no requirement on internal IP addresses in responses; 13.4.6 covers component versions only" }
+```
+
+- The IDs follow OWASP's reference form `v<version>-<chapter>.<section>.<requirement>`, matched against OWASP/ASVS `v5.0.0_release` (commit `5cf9b03`). Only IDs are stored, never requirement text.
+- An empty list always has `asvs5NoRequirementReason`, and a non-empty list never has one. Cases outside ASVS (infrastructure, NSC-INFO-005) get an empty list and say so.
+- Both fields are optional in schema v1. They are absent in runs from earlier versions, and the reports then show only the chapter.
 
 ## Correlating with DevSift
 `navsentry correlate --run runs/after --devsift devsift-report.json` lists leads between DevSift source-code cases and NavSentry findings (SPEC-0.4.0 §4.1). It reads the two files and runs nothing. Each pair is a lead for a person to confirm, not proof, and only DevSift report schema v1 is accepted.

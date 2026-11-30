@@ -1,8 +1,11 @@
 /** Renders one validated RunResult into JSON, Markdown and SARIF 2.1.0. */
+import { asvs5Mapping } from "../asvs5.js";
 import { CASE_BY_ID } from "../catalog.js";
 import type { RunResult } from "../types.js";
 export { renderMarkdown, securityResult, groupFindings, ACTION_MARK, verdict, VERDICT_MARK, type VerdictKind } from "./markdown.js";
 
+/** OWASP reference form `v<version>-<chapter>.<section>.<requirement>`. */
+const ASVS_REF = /^v\d+\.\d+\.\d+-\d+\.\d+\.\d+$/;
 const SARIF_LEVEL = { critical: "error", high: "error", medium: "warning", low: "note", info: "note" } as const;
 
 export function renderSarif(r: RunResult): object {
@@ -19,7 +22,9 @@ export function renderSarif(r: RunResult): object {
             informationUri: "https://github.com/cognivex006/navsentry",
             rules: ruleIds.map((id) => {
               const c = CASE_BY_ID.get(id)!;
-              return { id, name: c.titleEn.replace(/[^A-Za-z0-9]+/g, ""), shortDescription: { text: c.titleEn }, fullDescription: { text: c.fact }, help: { text: c.fix }, properties: { tags: [...c.cwe, ...c.owasp2025], category: c.category, priority: c.priority } };
+              const asvs = asvs5Mapping(id);
+              const reqs = asvs.asvs5Requirements ?? [];
+              return { id, name: c.titleEn.replace(/[^A-Za-z0-9]+/g, ""), shortDescription: { text: c.titleEn }, fullDescription: { text: c.fact }, help: { text: c.fix }, properties: { tags: [...c.cwe, ...c.owasp2025, ...reqs.map((x) => `ASVS ${x}`)], category: c.category, priority: c.priority, ...asvs } };
             }),
           },
         },
@@ -53,5 +58,12 @@ export function validateRunResult(x: unknown): RunResult {
   if (!["observe", "safe-validate", "active-approved"].includes(o.mode)) throw new Error("invalid safety mode");
   if (o.workspace !== undefined && !["PASS", "FAIL", "NOT_TESTED"].includes(o.workspace.status)) throw new Error("invalid workspace status");
   for (const c of o.coverage) if (!["PASS", "FAIL", "INCONCLUSIVE", "NOT_TESTED", "ERROR"].includes(c.status)) throw new Error("invalid coverage status");
+  // Requirement-level ASVS mapping (additive): optional, but an empty list must say why, and only an empty one may.
+  for (const f of o.findings) {
+    const reqs = f?.mappings?.asvs5Requirements, why = f?.mappings?.asvs5NoRequirementReason;
+    if (reqs === undefined && why === undefined) continue;
+    if (!Array.isArray(reqs) || !reqs.every((x) => typeof x === "string" && ASVS_REF.test(x))) throw new Error("invalid asvs5Requirements");
+    if (reqs.length ? why !== undefined : typeof why !== "string" || !why.trim()) throw new Error("asvs5Requirements: an empty list needs asvs5NoRequirementReason, and only an empty list has one");
+  }
   return o;
 }
