@@ -50,7 +50,7 @@ An item moves to the next phase when it needs something not yet allowed: a depen
 
 ## 4. Resumable runs (implemented, D4)
 `navsentry scan|test --resume <earlier run dir>` (`src/resume.ts`) starts a new run with its own runId; `run.json` records `resumedFrom` (earlier runId, SHA-256 of its MANIFEST.json, seeds and flows skipped).
-- Refused (exit 3) unless the earlier folder passes `verify`, the earlier run is PARTIAL, and the project, environment, safety mode, scope and flow set hash are unchanged. Spider runs and runs with logins are refused, because their state cannot be rebuilt without resending.
+- Refused (exit 3) unless the earlier folder passes `verify`, the earlier run is PARTIAL, and the project, environment, safety mode, scope and flow set hash are unchanged. Spider runs and runs with logins are refused, because their state cannot be rebuilt without resending. A run that is itself a resume is refused too: its `requests` do not include what the run before it sent, so a second resume would resend those seeds and flows.
 - Budget: `budget.requestsMax` of the new run is what the earlier run had left, `min(max_requests, earlier requestsMax) - earlier requestsUsed`. Raising `max_requests` adds nothing. An exhausted budget cannot be resumed.
 - A seed URL or flow that sent any request in the earlier run is not sent again; each one is listed in `incompleteReasons`. The TLS probe is not repeated.
 - The authorization window is checked again against the same manifest. Flows are linted and approval-checked again as on any run.

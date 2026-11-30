@@ -6,7 +6,9 @@
  * - the new run may use only the request budget the earlier run had left;
  * - project, environment, safety mode and scope must be unchanged, and so must the flow set hash;
  * - a seed URL or flow that sent any request in the earlier run is never sent again (it is listed instead);
- * - spider runs and runs with logins cannot be resumed (their state cannot be rebuilt without resending).
+ * - spider runs and runs with logins cannot be resumed (their state cannot be rebuilt without resending);
+ * - a run that is itself a resume cannot be resumed again: its requests do not include what the run before it
+ *   sent, so a second resume would send those seeds and flows again.
  * The authorization window is checked again by the new run, against the same manifest.
  * The new run reports only what it ran; the earlier run's report stays the record of the rest.
  */
@@ -35,6 +37,8 @@ export function planResume(dir: string, m: Manifest, o: { flowSetSha256?: string
   const v = (() => { try { return verifyRun(dir); } catch (e) { throw new ResumeRefused(`cannot resume: ${(e as Error).message}`); } })();
   if (v.status !== "PASS") throw new ResumeRefused(`cannot resume: the earlier run folder fails verify (${[...v.modified.map((f) => `modified ${f}`), ...v.missing.map((f) => `missing ${f}`), ...v.added.map((f) => `added ${f}`)].slice(0, 5).join(", ")})`);
   const r = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")) as RunResult;
+  // Checked before anything else in run.json: the done set below is built from this run's requests only.
+  if (r.resumedFrom !== undefined) throw new ResumeRefused("cannot resume a run that is itself a resume (run.json has resumedFrom): its requests do not include what the run before it sent, so a second resume would send that again; start a new run without --resume");
   if (r.executionStatus !== "PARTIAL") throw new ResumeRefused(`cannot resume: the earlier run is ${r.executionStatus}, not PARTIAL`);
   if (o.spider || r.scanMode === "spider") throw new ResumeRefused("cannot resume a spider run: the crawl frontier cannot be rebuilt without resending requests");
   if (o.logins > 0) throw new ResumeRefused("cannot resume a run with logins: sessions would have to be created again; start a new run");
