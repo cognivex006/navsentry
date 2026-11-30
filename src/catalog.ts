@@ -523,7 +523,7 @@ export const CASES: CaseDef[] = [
   // ───────────────────────── AC ─────────────────────────
   {
     id: "NSC-AC-001", category: "AC", titleEn: "Authorization bypass through test/debug endpoint", titleTh: "ข้ามการยืนยันสิทธิ์ผ่าน Endpoint ทดสอบ/ดีบัก (เช่น fake login)",
-    severity: "critical", priority: "IMMEDIATE", automation: "assisted", milestone: "M2",
+    severity: "critical", priority: "IMMEDIATE", automation: "assisted",
     owasp2021: [T21.A01, T21.A07], owasp2025: [T25.A01, T25.A07], cwe: ["CWE-284", "CWE-489", "CWE-288"], wstg: ["WSTG-ATHZ-02", "WSTG-ATHN-04"], asvs5Chapter: [V5.V8, V5.V6, V5.V13],
     sources: [{ src: "SRC-E", count: 1, label: "Access Control: Authorization Bypass (test login endpoint)", severity: "critical", status: "Fixed" }],
     fact: "A development-only endpoint (fake/test login, impersonation, debug token issuer) is deployed and issues valid sessions without real authentication.",
@@ -701,7 +701,7 @@ export const CASES: CaseDef[] = [
   },
   {
     id: "NSC-INJ-005", category: "INJ", titleEn: "HTTP header manipulation / CRLF injection / unvalidated header forwarding", titleTh: "นำข้อมูลที่ไม่ผ่านการตรวจสอบไปใส่ใน HTTP Header (Header Manipulation/CRLF)",
-    severity: "medium", priority: "CAUTION", automation: "sast-only", milestone: "M2 (runtime reflection check)",
+    severity: "medium", priority: "CAUTION", automation: "sast-only",
     owasp2021: [T21.A03], owasp2025: [T25.A05], cwe: ["CWE-113", "CWE-644"], wstg: ["WSTG-INPV-15"], asvs5Chapter: [V5.V1, V5.V4],
     sources: [
       { src: "SRC-B", count: 513, label: "Header Manipulation (request headers copied into outgoing headers in proxy helpers)", severity: "high" },

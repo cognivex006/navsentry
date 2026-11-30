@@ -1,7 +1,8 @@
 /**
  * SPEC-0.3.0 0.3.0-f: NavSentry Recorder extension bundle (.navrec.zip) import and the extension's
- * static safety properties. The extension itself needs a headed browser to run, which is not
- * approved in governance, so it is checked statically here; the bundle path is tested end to end.
+ * static safety properties. The extension itself needs a headed browser with the extension loaded
+ * (approved with conditions 2026-11-13, SPEC-0.4.0 D1, but not automated), so it is checked
+ * statically here; the bundle path is tested end to end.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

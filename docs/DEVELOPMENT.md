@@ -6,7 +6,7 @@
 npm ci --ignore-scripts
 ```
 
-`.npmrc` enforces `ignore-scripts=true` and `save-exact=true`. There are **no runtime dependencies**; dev dependencies are TypeScript 6.0.3 and @types/node 22.20.5.
+`.npmrc` enforces `ignore-scripts=true` and `save-exact=true`. There are **no runtime dependencies**. Dev dependencies are TypeScript 6.0.3, @types/node 22.20.5 (which brings undici-types 6.21.0) and playwright-core 1.64.1. playwright-core is also an optional peer dependency: only `--engine playwright` and `navsentry browse` load it, and its Chromium build is installed by the owner, never by NavSentry ([TESTING.md](TESTING.md)).
 
 ## Commands
 
@@ -14,7 +14,8 @@ npm ci --ignore-scripts
 |---|---|
 | `npm run build` | Compile `src/`, `test/`, `scripts/` to `dist/` |
 | `npm test` | Build + run all tests (`node:test`, sequential) |
-| `npm run docs:catalog` | Regenerate `docs/cases/CASE-CATALOG.md` and `docs/ISSUE-CVE-MATRIX.md` from `src/catalog.ts` |
+| `npm run docs:catalog` | Regenerate `docs/cases/CASE-CATALOG.md` and `docs/ISSUE-CVE-MATRIX.md` from `src/catalog.ts`, and `docs/knowledge/VULNERABILITY-KB.md` from `src/knowledge/advisories.ts` |
+| `npm run release:pack` | Build and write the release tarball to `.navsentry/release/` |
 | `npm run gate` | Local release/PR gate (replaces hosted CI) → `.navsentry/gate/GATE-REPORT.md` |
 | `node dist/scripts/demo.js run` | Regenerate `docs/samples/` from the local fixture app |
 | `node dist/scripts/demo.js serve [--variant vulnerable\|secure]` | Serve the demo shop on :4173 (see [TOUR.md](TOUR.md)) |
@@ -25,18 +26,39 @@ npm ci --ignore-scripts
 src/
   cli.ts            command surface and exit codes
   config.ts         strict manifest parsing (unknown keys rejected)
+  init.ts           `navsentry init`: starter manifest after an interactive authorization
   scope.ts          ScopeGate: origin/path/method + address classification
-  budget.ts         request volume / rate / duration
+  budget.ts         request volume / rate / duration / authorization deadline
   redact.ts         redaction before persistence
   contract.ts       response-contract fingerprints
   catalog.ts        Case Catalog (single source of truth)
-  checks/           passive.ts (per-exchange), tls.ts (handshake probe)
-  transports/       direct-http, optional adapters, router
-  report/render.ts  JSON / Markdown / SARIF
-  runner.ts         plan (no network) and execute
+  asvs5.ts          ASVS 5.0 requirement IDs per case
+  fixes.ts          before/after fix examples per stack
+  runner.ts         plan (no network) and execute, DOM checks
   compare.ts        before/after verdict + contract drift
+  integrity.ts      MANIFEST.json and `navsentry verify`
+  resume.ts         `--resume` from a PARTIAL run
+  devsift.ts        `navsentry correlate` (DevSift report files, read-only)
+  next.ts           `navsentry next`: actions, gaps, next commands
+  mcp.ts            `navsentry mcp`: stdio MCP server over the CLI
+  doctor.ts         version doctor and skill updates
+  workspace.ts      consumer workspace lock, cleanup, snapshots
+  checks/           passive.ts (per-exchange), tls.ts (handshake probe)
+  transports/       direct-http, curl/PowerShell (cli-http), playwright, optional adapters, router
+  flow/             flow parse, lint, classify, approve, execute, analyze, recorder imports, login helper
+  fixtures/         safe-validate fixture lifecycle and signal coordinator
+  spider/           crawl link extraction and robots.txt
+  assets/           static client-asset scan and detectors
+  analyzer/         page models and declarative extractors
+  console/          browser console detectors
+  inventory/        OpenAPI import and read-only code inventory
+  knowledge/        advisory snapshot, applicability, proposals
+  visual/           visual driver session, report and draft flows
+  report/           JSON / Markdown / HTML / SARIF rendering, colour
 scripts/            gate, doc generator, demo
-test/               unit + fixture E2E (demo-server.ts)
+test/               unit + fixture E2E (fixtures/demo-server.ts)
+extension/          NavSentry Recorder (Chrome/Edge MV3, loaded unpacked)
+skills/             consumer skill and doctor skill (`.agents/skills/` holds a copy)
 governance/         third-party decisions
 ```
 
