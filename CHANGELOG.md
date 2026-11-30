@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- ASVS 5.0 requirement IDs reach `run.json`, REPORT.md/REPORT.html and SARIF (SPEC-0.4.0 §5). Finding mappings gain `asvs5Requirements` in OWASP's reference form (`v5.0.0-3.4.1`), and `asvs5NoRequirementReason` exactly when that list is empty; cases outside ASVS get an empty list with a reason too. Both are optional additions to schema v1: older runs still load and show no requirement IDs. Finding cards list the references after the ASVS chapter, or "none" with the reason. SARIF rules carry `properties.asvs5Requirements` and one `ASVS v5.0.0-…` tag per requirement. Commands that import a run refuse an empty list without a reason. The IDs are written only while `src/asvs5.ts` is marked reviewed.
 - STA-LIBVULN recognises AngularJS 1.x banner lines (full and minified, npm `angular`) and checks them against fifteen reviewed GitHub Advisory Database records. Ten have no fixed release because AngularJS is end of life, so even 1.8.3 matches. A match is SUSPECTED (NSC-SUPPLY-002). AngularJS module files carry the same banner, and Angular 2+ banners are not matched.
 - STA-LIBVULN recognises Bootstrap licence banners in served JavaScript and checks them against eight reviewed npm `bootstrap` advisories from the GitHub Advisory Database (CVE-2016-10735, CVE-2018-14040, CVE-2019-8331, CVE-2018-20676, CVE-2018-20677, CVE-2018-14041, CVE-2018-14042, CVE-2024-6485; the last has no fixed release). A match is SUSPECTED (NSC-SUPPLY-002). A Bootstrap banner in a stylesheet alone is NOT_TESTED, because the advisories are in the JavaScript plugins. The withdrawn CVE-2024-6484 is not included.
 
@@ -19,7 +20,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - macOS/Linux: the visual driver's Unix socket moves to a fresh 0700 directory under the OS temp dir when the work-directory path is longer than `sun_path` allows (104 bytes on macOS), and that directory is removed when the session ends.
 
 ### Changed
-- ASVS 5.0 requirement IDs are independently reviewed (2026-11-20). The known-ID list now covers all 345 IDs, including V10 and V17. NSC-AUTH-001 drops 13.2.3 (default credentials, not hardcoded ones). NSC-CRYPT-003 adds 12.2.2 (publicly trusted certificates). NSC-INJ-005 adds 1.2.1 (encoding for HTTP header fields). IDs still appear only in the generated catalog docs.
+- ASVS 5.0 requirement IDs are independently reviewed (2026-11-20). The known-ID list now covers all 345 IDs, including V10 and V17. NSC-AUTH-001 drops 13.2.3 (default credentials, not hardcoded ones). NSC-CRYPT-003 adds 12.2.2 (publicly trusted certificates). NSC-INJ-005 adds 1.2.1 (encoding for HTTP header fields).
+- The case catalog writes ASVS 5.0 requirement IDs in OWASP's reference form (`v5.0.0-3.4.1`), the same strings as `run.json`. Cases outside ASVS give the reason instead of "— (outside ASVS)".
 - macOS: PowerShell is optional; `doctor` points to `--transport curl-cli` when it is missing.
 - `powershell-http` on macOS trusts only the official `.pkg` path `/usr/local/microsoft/powershell/7/pwsh`.
 - Platform matrix: Linux (Docker, Node 22/24/26) and macOS x64 runs recorded in TESTING.md.

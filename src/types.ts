@@ -130,6 +130,13 @@ export interface RuleMappings {
   cwe: string[];
   wstg: string[];
   asvs5Chapter: string[];
+  /**
+   * OWASP ASVS 5.0 requirement references in OWASP's form, e.g. `v5.0.0-3.4.1` (SPEC-0.4.0 §5; additive in
+   * schema v1). Absent in runs written before 0.5.x. An empty list always comes with `asvs5NoRequirementReason`.
+   */
+  asvs5Requirements?: string[];
+  /** Why no ASVS 5.0 requirement fits; present exactly when `asvs5Requirements` is empty. */
+  asvs5NoRequirementReason?: string;
 }
 
 export interface CoverageRow {

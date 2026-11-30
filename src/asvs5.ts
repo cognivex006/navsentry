@@ -2,10 +2,10 @@
  * OWASP ASVS 5.0 requirement IDs per case (M4, SPEC-0.4.0 §5).
  *
  * Every ID below was matched by hand against the requirement text in the OWASP source at the pinned
- * commit, on the date given. Status was `pending-independent-review` until someone other than the
- * author checks each mapping; until then the IDs appear only in the generated catalog docs, never in
- * run.json, reports or SARIF. The chapter-level `asvs5Chapter` mapping in catalog.ts is unchanged.
- * Only IDs are stored here, not requirement text.
+ * commit, on the date given, and independently reviewed on the `reviewed` date. Only while `status` is
+ * `reviewed` does `asvs5Mapping` put the IDs into run.json finding mappings, the reports and SARIF;
+ * otherwise they appear only in the generated catalog docs. The chapter-level `asvs5Chapter` mapping
+ * in catalog.ts is unchanged. Only IDs are stored here, not requirement text.
  */
 export const ASVS5_SOURCE = {
   standard: "OWASP Application Security Verification Standard",
@@ -111,3 +111,37 @@ export const ASVS5_NO_REQUIREMENT: Record<string, string> = {
   "NSC-INFO-006": "ASVS 5.0 covers server-side logs (V16) and browser storage (14.3.3), not the browser console",
   "NSC-CRYPT-004": "Public key pinning is deprecated and ASVS 5.0 does not require it",
 };
+
+/** Reason given for cases the catalog maps to no ASVS chapter (infrastructure and NSC-INFO-005). */
+export const ASVS5_OUTSIDE = "Outside ASVS 5.0: the catalog maps no ASVS chapter to this case";
+
+/**
+ * OWASP's recommended reference form, `v<version>-<chapter>.<section>.<requirement>` (ASVS 5.0
+ * "How to Reference ASVS Requirements", 0x03-What-is-the-ASVS.md at the pinned commit).
+ */
+export const asvs5Ref = (id: string): string => `v${ASVS5_SOURCE.version}-${id}`;
+
+/** Requirement-level mapping as it appears in run.json (`RuleMappings`), the reports and SARIF. */
+export interface Asvs5Mapping {
+  asvs5Requirements: string[];
+  /** Present exactly when `asvs5Requirements` is empty. */
+  asvs5NoRequirementReason?: string;
+}
+
+/** The case's ASVS 5.0 requirement references, or an empty list with its reason, whatever the review status. */
+export function asvs5Entry(caseId: string): Asvs5Mapping {
+  const reqs = ASVS5_REQUIREMENTS[caseId];
+  if (reqs === undefined) return { asvs5Requirements: [], asvs5NoRequirementReason: ASVS5_OUTSIDE };
+  if (reqs.length) return { asvs5Requirements: reqs.map(asvs5Ref) };
+  const reason = ASVS5_NO_REQUIREMENT[caseId];
+  if (!reason) throw new Error(`${caseId}: empty ASVS 5.0 mapping without a reason`);
+  return { asvs5Requirements: [], asvs5NoRequirementReason: reason };
+}
+
+/**
+ * What run.json findings, the reports and SARIF carry: `asvs5Entry` once the IDs are independently reviewed
+ * (SPEC-0.4.0 §5), otherwise `{}` (no requirement-level mapping at all).
+ */
+export function asvs5Mapping(caseId: string): Partial<Asvs5Mapping> {
+  return ASVS5_SOURCE.status === "reviewed" ? asvs5Entry(caseId) : {};
+}

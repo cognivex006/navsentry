@@ -2,6 +2,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { FixtureLifecycle, RequestRefused, fillBody, markerContexts } from "./fixtures/lifecycle.js";
+import { asvs5Mapping } from "./asvs5.js";
 import { Budget, BudgetExceeded, ByteBudget } from "./budget.js";
 import { CASES, getCase } from "./catalog.js";
 import * as P from "./checks/passive.js";
@@ -800,7 +801,7 @@ export function buildFindings(checks: CheckResult[]): Finding[] {
       limitations: c.caveats ?? [],
       recommendation: c.fix,
       regressionGuard: c.regressionGuard,
-      mappings: { owasp2021: c.owasp2021, owasp2025: c.owasp2025, cwe: c.cwe, wstg: c.wstg, asvs5Chapter: c.asvs5Chapter },
+      mappings: { owasp2021: c.owasp2021, owasp2025: c.owasp2025, cwe: c.cwe, wstg: c.wstg, asvs5Chapter: c.asvs5Chapter, ...asvs5Mapping(c.id) },
       requestIds: [...r.requestIds],
     });
   }

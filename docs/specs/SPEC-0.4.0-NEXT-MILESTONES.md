@@ -10,7 +10,7 @@
 |---|---|---|---|
 | M4 integrity manifest + `navsentry verify` | ✅ ทำแล้ว (§3) | | ไม่ต้องใช้ของภายนอก ไม่มี network ไม่ติดอะไร |
 | M4 resumable runs | ✅ ทำแล้วหลัง D4 (§4) | | ต้องตัดสินว่า Budget และ approval ข้ามการ resume อย่างไร (กฎข้อ 4) และต่อยอดจาก manifest (§4) |
-| M4 ASVS 5.0 IDs | ✅ จับคู่แล้ว รอรีวิวแยก (§5) | การ promote เข้า run.json และรายงาน | จับคู่จากต้นฉบับ OWASP แล้ว แต่ยังต้องมีคนอื่นรีวิวก่อนนับว่า verified |
+| M4 ASVS 5.0 IDs | ✅ จับคู่แล้ว รีวิวแยกแล้ว (2026-11-20) และ promote เข้า run.json, รายงาน และ SARIF แล้ว (§5) | | จับคู่จากต้นฉบับ OWASP และมีคนอื่นรีวิวแล้ว จึงนับว่า verified |
 | M4 DevSift adapter | ✅ ทำแล้วหลัง D3 (§4.1) | | ต้องรู้ก่อนว่า DevSift ต้องมี entry ใน governance หรือไม่ (D3) |
 | M1b+ DOM checks (CSP, cookie, framing) | ✅ ทำแล้วหลัง D1 | | ใช้ Chromium headless shell ซึ่งเป็น Chrome for Testing ที่รอเจ้าของยืนยัน terms ใหม่ (D1) |
 | M1b+ YAML manifests | | ✅ | ต้องเพิ่ม dependency (กฎข้อ 2) |
@@ -59,12 +59,17 @@ An item moves to the next phase when it needs something not yet allowed: a depen
 ### 4.1 DevSift correlation (implemented, D3)
 `navsentry correlate --run <dir> --devsift <report.json> [--json]` (`src/devsift.ts`) reads a DevSift report file (`schema_version` "1", `tool` "devsift") and lists leads: a DevSift code case whose rule maps, through a fixed table, to a case NavSentry found. It reads only IDs, enums, the file path and the line number. Code excerpts and prompts are ignored. It never runs DevSift, installs nothing and sends nothing, and any other report version is refused. A lead is not proof and changes no finding. Tests: `test/devsift.test.ts`.
 
-## 5. ASVS 5.0 requirement IDs (mapped, pending independent review)
+## 5. ASVS 5.0 requirement IDs (mapped, independently reviewed, promoted)
 - `src/asvs5.ts` maps 49 cases to requirement IDs, matched by hand on 2026-11-12 against the requirement text in OWASP/ASVS `5.0/en/` at tag `v5.0.0_release` (commit `5cf9b032440be53ce345ab3c130fda46ba1ce7a2`). Only IDs are stored, never requirement text.
 - Three cases map no requirement, and each one says why: NSC-INFO-003 (internal IPs), NSC-INFO-006 (browser console) and NSC-CRYPT-004 (pinning, deprecated). The infrastructure cases and NSC-INFO-005 are outside ASVS.
 - Four chapter mappings were missing a chapter that their requirement belongs to, and are extended: NSC-INFO-008 +V15, NSC-PRIV-001 +V15, NSC-CRYPT-006 +V4, NSC-AC-005 +V13. These reach `run.json` through the existing `asvs5Chapter` field.
-- Status is `reviewed` (2026-11-20). Before that review it was `pending-independent-review`: until someone other than the author checks each mapping and flips the status, the IDs appear only in the generated catalog docs, not in `run.json`, reports or SARIF (next phase).
-- Tests (`test/asvs5.test.ts`): every ID exists in the 345-ID list from the pinned source, belongs to a chapter the case maps, has no duplicates, and an empty mapping always gives a reason.
+- Status is `reviewed` (2026-11-20). Before that review it was `pending-independent-review`, and the IDs appeared only in the generated catalog docs.
+- Promoted (2026-11-30). Finding mappings in `run.json` carry `asvs5Requirements` in OWASP's reference form, `v<version>-<chapter>.<section>.<requirement>` (for example `v5.0.0-3.4.1`; "How to Reference ASVS Requirements" in `0x03-What-is-the-ASVS.md` at the pinned commit). The catalog docs use the same strings.
+  - An empty list always comes with `asvs5NoRequirementReason`, and only an empty list has one. Cases outside ASVS (the infrastructure cases and NSC-INFO-005) get an empty list with the reason "Outside ASVS 5.0: the catalog maps no ASVS chapter to this case".
+  - Both fields are optional additions to schema v1. A run written before them shows no requirement IDs, never IDs taken from the current catalog. Commands that import a `run.json` (`report`, `compare`, `correlate`, `next`, `analyze --from-run`) refuse a malformed mapping, an empty list without a reason, or a reason next to IDs.
+  - REPORT.md and REPORT.html finding cards list the references after the ASVS chapter ("ASVS 5.0 requirements …", or "none (reason)"). SARIF rules carry `properties.asvs5Requirements` (and the reason when empty) and one `ASVS v5.0.0-…` tag per requirement.
+  - The promotion is gated in code: `asvs5Mapping` returns no requirement-level mapping unless `ASVS5_SOURCE.status` is `reviewed`, so a future unreviewed change cannot reach `run.json` by setting that status back.
+- Tests (`test/asvs5.test.ts`): every ID exists in the 345-ID list from the pinned source, belongs to a chapter the case maps, has no duplicates, and an empty mapping always gives a reason. Since the promotion they also check `run.json` (round trip through the import validator), REPORT.md in English and Thai, REPORT.html and SARIF on the local vulnerable fixture, the status gate, the outside-ASVS reason, and that runs without the fields still load.
 
 ## 6. Out of scope for this phase
 Everything in the table marked phase หน้า. Nothing in this spec makes an unavailable capability usable.
